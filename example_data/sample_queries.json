@@ -1,0 +1,174 @@
+{
+  "sample_tasks": [
+    {
+      "id": "task-1",
+      "name": "Document Extraction",
+      "description": "Parse and chunk a clinical trial report",
+      "task_type": "document_extraction",
+      "input": {
+        "document_id": "doc-icich-e3-trial",
+        "document_name": "Phase 3 Trial Report",
+        "file_url": "s3://docs/trial_report.pdf",
+        "chunk_size": 1000,
+        "chunk_overlap": 200
+      }
+    },
+    {
+      "id": "task-2",
+      "name": "Content Generation",
+      "description": "Generate Executive Summary with KB enrichment",
+      "task_type": "content_generation",
+      "input": {
+        "document_id": "doc-new-summary",
+        "project_id": "proj-trial-123",
+        "prompt": "Generate an executive summary of the clinical trial results, including key efficacy and safety findings, suitable for regulatory submission"
+      }
+    },
+    {
+      "id": "task-3",
+      "name": "Text Improvement",
+      "description": "Improve clarity and compliance of safety section",
+      "task_type": "text_improvement",
+      "input": {
+        "document_id": "doc-trial-123",
+        "section_id": "section-safety",
+        "text": "Subjects experienced adverse events. Most common was headache.",
+        "improvement_type": "compliance"
+      }
+    },
+    {
+      "id": "task-4",
+      "name": "Knowledge Base Rebuild",
+      "description": "Rebuild project KB after bulk document upload",
+      "task_type": "kb_rebuild",
+      "input": {
+        "project_id": "proj-trial-123",
+        "force_rebuild": false
+      }
+    },
+    {
+      "id": "task-5",
+      "name": "Orchestration Execution",
+      "description": "Multi-agent content generation with section mapping",
+      "task_type": "agent_execution",
+      "input": {
+        "document_id": "doc-ich-e3-report",
+        "project_id": "proj-trial-123",
+        "plan": {
+          "sections": [
+            {
+              "name": "Executive Summary",
+              "prompt": "Generate a comprehensive executive summary",
+              "agent_id": "agent-summary",
+              "max_tokens": 800,
+              "temperature": 0.7
+            },
+            {
+              "name": "Study Design",
+              "prompt": "Generate detailed study design section",
+              "agent_id": "agent-design",
+              "max_tokens": 1500,
+              "temperature": 0.6
+            },
+            {
+              "name": "Results",
+              "prompt": "Generate results section with statistical analysis",
+              "agent_id": "agent-results",
+              "max_tokens": 2000,
+              "temperature": 0.5
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "sample_kb_queries": [
+    {
+      "query": "What are the adverse events in the trial?",
+      "expected_sources": [
+        "Phase 3 Trial Report - Safety Section",
+        "Preclinical Safety Data"
+      ]
+    },
+    {
+      "query": "Manufacturing process for the drug substance",
+      "expected_sources": [
+        "Manufacturing Process - Drug Substance"
+      ]
+    },
+    {
+      "query": "Clinical pharmacology absorption and metabolism",
+      "expected_sources": [
+        "Clinical Pharmacology - Absorption",
+        "Clinical Pharmacology - Metabolism"
+      ]
+    },
+    {
+      "query": "Device specifications and quality assurance",
+      "expected_sources": [
+        "Device Description - Design Features",
+        "Device Description - Quality Assurance"
+      ]
+    },
+    {
+      "query": "Regulatory compliance and ICH E3",
+      "expected_sources": [
+        "Clinical Trial Summary - Regulatory Compliance"
+      ]
+    }
+  ],
+  "api_examples": {
+    "enqueue_task": {
+      "endpoint": "POST /api/v1/tasks/enqueue",
+      "request": {
+        "task_type": "content_generation",
+        "task_name": "Generate Study Summary",
+        "input_data": {
+          "document_id": "doc-123",
+          "project_id": "proj-456",
+          "prompt": "Generate a clinical trial summary"
+        },
+        "priority": "normal"
+      },
+      "response": {
+        "id": "task-uuid",
+        "status": "queued",
+        "progress_percentage": 0,
+        "sse_url": "/api/v1/tasks/task-uuid/sse"
+      }
+    },
+    "get_active_tasks": {
+      "endpoint": "GET /api/v1/tasks/active",
+      "response": [
+        {
+          "id": "task-1",
+          "task_type": "content_generation",
+          "status": "processing",
+          "progress_percentage": 45,
+          "current_step": "Generating content"
+        }
+      ]
+    },
+    "stream_task_progress": {
+      "endpoint": "GET /api/v1/tasks/{task_id}/sse",
+      "events": [
+        {
+          "event_type": "task_started",
+          "data": {"status": "processing"}
+        },
+        {
+          "event_type": "step_progress",
+          "data": {"step": "Retrieving knowledge base", "progress": 25}
+        },
+        {
+          "event_type": "step_progress",
+          "data": {"step": "Generating content", "progress": 50}
+        },
+        {
+          "event_type": "task_completed",
+          "data": {"status": "completed", "sections_generated": 3}
+        }
+      ]
+    }
+  }
+}
