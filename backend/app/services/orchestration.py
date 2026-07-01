@@ -17,6 +17,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from app.services.knowledge_base import get_knowledge_service
+from app.services.compliance_verifier import get_compliance_verifier
 
 logger = logging.getLogger(__name__)
 
@@ -194,16 +195,54 @@ class OrchestrationService:
 
             total_time = int((time.time() - start_time) * 1000)
 
+            # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+            # COMPLIANCE VERIFICATION (Two-Pass System)
+            # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+            # Run compliance verification on generated content
+            await self._emit_event(execution_id, "compliance_verification_started", {
+                "execution_id": execution_id,
+                "timestamp": datetime.utcnow().isoformat()
+            })
+
+            verifier = get_compliance_verifier()
+            full_content = "\n\n".join([results[s].get("content", "") for s in results])
+            document_metadata = plan.get("metadata", {})
+            document_type = plan.get("document_type", "Clinical Study Report")
+            regulatory_standard = plan.get("regulatory_standard", "ICH E3")
+
+            verification_result = await verifier.run_verification_workflow(
+                document_id=str(document_id or execution_id),
+                generated_content=full_content,
+                document_metadata=document_metadata,
+                document_type=document_type,
+                regulatory_standard=regulatory_standard,
+            )
+
+            # Emit verification completed
+            await self._emit_event(execution_id, "compliance_verification_completed", {
+                "execution_id": execution_id,
+                "final_compliance_score": verification_result.final_compliance_score,
+                "improvement_percentage": verification_result.improvement_percentage,
+                "total_corrections": verification_result.total_corrections,
+                "verification_status": verification_result.verification_status,
+                "timestamp": datetime.utcnow().isoformat()
+            })
+
             # Emit orchestration completed
             await self._emit_event(execution_id, "orchestration_completed", {
                 "execution_id": execution_id,
                 "sections_generated": len(results),
                 "total_time_ms": total_time,
                 "average_confidence": sum(confidence_scores.values()) / len(confidence_scores) if confidence_scores else 0,
+                "compliance_verification": verification_result.to_dict(),
                 "timestamp": datetime.utcnow().isoformat()
             }, is_final=True)
 
-            logger.info(f"Orchestration {execution_id} completed in {total_time}ms")
+            logger.info(
+                f"Orchestration {execution_id} completed in {total_time}ms "
+                f"with compliance score {verification_result.final_compliance_score:.1%}"
+            )
 
             return ExecutionResult(
                 execution_id=execution_id,
